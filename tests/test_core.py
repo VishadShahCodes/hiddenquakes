@@ -7,7 +7,7 @@ import pytest
 
 from hiddenquakes import catalog, stations
 from hiddenquakes.associate import Associator, scramble
-from hiddenquakes.live import hours_behind, merge, was_checked
+from hiddenquakes.live import merge, to_check, was_checked
 from hiddenquakes.magnitude import MagnitudeModel
 from hiddenquakes.picker import Picks
 from hiddenquakes.quality import QualityModel, choose_threshold, false_alarm_rate
@@ -177,12 +177,29 @@ def test_merge_keeps_first_seen_and_drops_repeats_and_old_quakes():
     assert out[0]["first_seen"] == "earlier" and out[1]["first_seen"].startswith("2026-01-20")
 
 
-def test_live_run_catches_up_after_skipped_runs():
-    end = datetime(2026, 1, 20, 12, 0)
-    assert hours_behind([], end) == 1
-    assert hours_behind([["2026-01-20T10:58:30+00:00", 3690]], end) == 1
-    assert hours_behind([["2026-01-20T07:58:30+00:00", 3690]], end) == 3
-    assert hours_behind([["2025-12-01T00:00:00+00:00", 3690]], end) == 24
+def test_late_or_failed_runs_leave_no_gap():
+    end = datetime(2026, 1, 20, 11, 0)
+    def hour(text):  # one processed hour that ends at this time
+        return [(datetime.fromisoformat(text) - timedelta(seconds=3690)).isoformat() + "+00:00", 3690]
+    def all_checked(covered, first):
+        done = covered + [[s.isoformat() + "+00:00", length] for s, length in to_check(covered, end)]
+        t0 = datetime.fromisoformat(first + "+00:00").timestamp()
+        last = end.replace(tzinfo=UTC).timestamp() - 45
+        return all(was_checked(t, done) for t in np.arange(t0, last, 5))
+
+    assert len(to_check([], end)) == 1
+    assert len(to_check([hour("2026-01-20T10:00:00")], end)) == 1
+    assert len(to_check([hour("2026-01-20T10:58:00")], end)) == 1  # two runs close together
+    late = [hour("2026-01-20T04:00:00")]
+    assert len(to_check(late, end)) == 7 and all_checked(late, "2026-01-20T03:00:00")
+    slightly_late = [hour("2026-01-20T09:57:00")]
+    assert len(to_check(slightly_late, end)) == 2 and all_checked(slightly_late, "2026-01-20T09:00:00")
+    # The hour from 07:00 to 08:00 failed earlier: go back for it.
+    failed = [hour(f"2026-01-20T{h}:00:00") for h in ("06", "07", "09", "10")]
+    assert len(to_check(failed, end)) == 2 and all_checked(failed, "2026-01-20T05:00:00")
+    # After a very long break, take the last three days and no more.
+    assert len(to_check([hour("2025-12-01T00:00:00")], end)) == 72
+    assert all(length >= 3600 for c in (late, slightly_late, failed) for _, length in to_check(c, end))
 
 
 def test_only_checked_times_can_be_missed():

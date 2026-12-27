@@ -1,0 +1,19 @@
+# Starts the hourly timer again if it ever stops.
+name: restart check
+on:
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+permissions:
+  actions: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          active=$(gh run list --workflow hourly.yml --limit 20 --json status --jq '[.[] | select(.status != "completed")] | length')
+          if [ "$active" = 0 ]; then gh workflow run hourly.yml; else echo "The timer is running."; fi

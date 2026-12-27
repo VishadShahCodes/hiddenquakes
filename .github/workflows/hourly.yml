@@ -1,0 +1,30 @@
+# Starts the map update every hour. GitHub may delay or drop scheduled runs, so each run waits,
+# starts the update, and starts the next run of itself. The wait is the "wait timer" of the
+# "hourly" environment (Settings > Environments), which uses no machine while it waits.
+name: hourly timer
+on: workflow_dispatch
+permissions:
+  actions: write
+concurrency:
+  group: hourly
+  cancel-in-progress: false
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: hourly
+      deployment: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Set the next timer
+        run: for i in 1 2 3 4 5; do gh workflow run hourly.yml && exit; sleep 20; done; exit 1
+      - name: Update the map
+        if: always()
+        run: for i in 1 2 3 4 5; do gh workflow run live.yml && exit; sleep 20; done; exit 1
+      # GitHub turns scheduled workflows off after 60 days without a commit.
+      - name: Keep the restart check on
+        if: always()
+        run: gh workflow enable restart.yml || true

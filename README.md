@@ -71,7 +71,9 @@ python -m hiddenquakes.evaluate     # the 24 test hours
 python -m hiddenquakes.crosscheck   # the unused sensors
 ```
 
-`live.yml` updates the map every hour on GitHub Actions and publishes it to GitHub Pages.
+`live.yml` updates the map on GitHub Actions and publishes it to GitHub Pages. `hourly.yml` starts it
+every hour, because GitHub can drop scheduled runs. After a delay or a failed hour, the next run goes
+back and checks what was not covered.
 
 ## Limits
 

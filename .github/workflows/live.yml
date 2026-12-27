@@ -1,13 +1,11 @@
-# Finds new quakes every hour and publishes the map to GitHub Pages.
+# Finds new quakes and publishes the map to GitHub Pages. hourly.yml starts it every hour.
 # Turn it on once in the repository: Settings > Pages > Source: GitHub Actions.
 name: live map
 on:
-  schedule:
-    - cron: "17 * * * *"
   workflow_dispatch:
     inputs:
       backfill:
-        description: Hours to fill in (leave empty to continue from the last run)
+        description: Hours to fill in (leave empty to do everything not checked yet)
         required: false
 permissions:
   contents: read

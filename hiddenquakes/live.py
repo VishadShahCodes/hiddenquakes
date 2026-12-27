@@ -1,6 +1,6 @@
 """Keeps the public map up to date.
 
-    python -m hiddenquakes.live                 # everything since the last run, up to a day
+    python -m hiddenquakes.live                 # everything not checked yet, up to 3 days back
     python -m hiddenquakes.live --backfill 24   # redo the last 24 hours, removing quakes no longer found
 
 Each run writes web/data/live.json and one small recording file per quake. A quake keeps
@@ -139,12 +139,20 @@ def link_official(quakes: list[dict], det: Detector, now: datetime, covered: lis
     return missed
 
 
-def hours_behind(covered: list, end: datetime, most: int = 24) -> int:
-    """How many hours to process so that a late or skipped run leaves no gap."""
-    if not covered:
-        return 1
-    last = max(datetime.fromisoformat(start).timestamp() + length for start, length in covered)
-    return int(np.clip(np.ceil((end.replace(tzinfo=UTC).timestamp() - last) / 3600), 1, most))
+def to_check(covered: list, end: datetime, most: int = 72) -> list[tuple[datetime, int]]:
+    """Pieces of time not processed yet, as (start, seconds): late runs and failed hours leave no gap."""
+    stop = end.replace(tzinfo=UTC).timestamp()
+    done = sorted((datetime.fromisoformat(start).timestamp(), length) for start, length in covered)
+    at = max(done[0][0] if done else stop - 3600, stop - most * 3600)
+    pieces = []
+    for start, length in [*done, (stop, 0)]:
+        for k in range(int(np.ceil(max(start - at, 0) / 3600))):
+            last = min(at + 3600 * (k + 1), start)
+            last = min(last + PAD, stop) if start < stop else last
+            first = min(at + 3600 * k, last - 3600) - PAD  # at least an hour, as in testing
+            pieces.append((datetime.fromtimestamp(first, UTC).replace(tzinfo=None), round(last - first)))
+        at = max(at, start + length)
+    return pieces
 
 
 def main() -> None:
@@ -156,10 +164,12 @@ def main() -> None:
     end = (now - DELAY).replace(tzinfo=None, microsecond=0)
     path = DATA / "live.json"
     state = json.loads(path.read_text()) if path.exists() else {"quakes": [], "covered": []}
-    hours, many = args.backfill or hours_behind(state["covered"], end), bool(args.backfill)
+    many = bool(args.backfill)
     if many:
         end = end.replace(minute=0, second=0)  # whole hours, so a rerun can reuse downloads
-    jobs = [(end - timedelta(hours=h + 1, seconds=PAD), 3600 + PAD, many) for h in range(hours)][::-1]
+        jobs = [(end - timedelta(hours=h + 1, seconds=PAD), 3600 + PAD, True) for h in range(args.backfill)][::-1]
+    else:
+        jobs = [(*piece, False) for piece in to_check(state["covered"], end)]
     det, new, status, redone = Detector.load(), [], {}, []
     (DATA / "waves").mkdir(parents=True, exist_ok=True)
     with ProcessPoolExecutor(args.workers) as ex:
@@ -188,7 +198,7 @@ def main() -> None:
             (DATA / name).write_text((RESULTS / name).read_text())
     path.write_text(json.dumps({
         "updated": now.isoformat(timespec="seconds"),
-        "covered": state["covered"][-24 * KEEP_DAYS:],
+        "covered": [c for c in state["covered"] if c[0] >= utc((now - timedelta(days=KEEP_DAYS)).timestamp())],
         "status": status or state.get("status"),
         "stations": [{"id": s.sta, "lat": s.lat, "lon": s.lon} for s in det.stations],
         "missed": missed, "quakes": quakes,
