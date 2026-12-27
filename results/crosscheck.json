@@ -12,14 +12,14 @@
   "confirmed_by_2_or_more": 8
  },
  "not_on_list": {
-  "quakes_checked": 52,
-  "station_checks": 680,
-  "heard": 0.337,
+  "quakes_checked": 51,
+  "station_checks": 677,
+  "heard": 0.335,
   "heard_95": [
-   0.258,
+   0.257,
    0.416
   ],
   "heard_before_quake_control": 0.003,
-  "confirmed_by_2_or_more": 34
+  "confirmed_by_2_or_more": 33
  }
 }

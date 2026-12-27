@@ -18,11 +18,15 @@ before. All settings were frozen first.
 | Question | Result |
 | --- | --- |
 | How many quakes on the USGS list did it find? | 12 of 12 |
-| How many more did it find in the same hours? | 66 |
-| How many detections are probably coincidences? | 3.5% (95% range 2.1 to 4.7%) |
+| How many more did it find in the same hours? | 64 |
+| How many detections are probably coincidences? | 3.6% (95% range 2.2 to 4.7%) |
 | How far are its locations from the USGS ones? | 2.8 km (median) |
 | How far are its magnitudes from the USGS ones? | 0.28 (average) |
-| Did sensors it never uses feel the new quakes too? | At least two did for 34 of the 52 I could check |
+| Did sensors it never uses feel the new quakes too? | At least two did for 33 of the 51 I could check |
+
+**One change came after this test.** The live map showed that a strong quake far out at sea could be
+split into several wrong ones on the island. I added a check for that, which removed two of the 66
+extra quakes I first counted. It removed two more in the 24 development hours and nothing else.
 
 **Coincidences** are measured by shifting each sensor's arrivals to random times and running the
 detector again. Real quakes fall apart when you do that, so whatever is still "found" is chance.
@@ -43,7 +47,8 @@ around magnitude 1, so many are too weak for every nearby sensor to pick up.
 3. **Locate.** A least-squares fit finds the position, depth and time that best explain the arrivals,
    using wave speeds for Hawaii's rock and a learned correction for each station.
 4. **Clean up.** Strong quakes leave echoes that can look like extra quakes, so small detections that
-   sit inside a bigger quake's shaking are removed.
+   sit inside a bigger quake's shaking are removed. So are groups of arrivals that a single quake
+   outside the map explains much better.
 5. **Score.** A small model trained on real and scrambled data decides which candidates to keep.
 
 Picking uses an existing network. Everything after it is written from scratch in this repository.
@@ -72,6 +77,7 @@ python -m hiddenquakes.crosscheck   # the unused sensors
 
 - This is not a warning system, and it does not predict earthquakes. It finds ones that already
   happened, up to an hour or so later.
+- It only maps quakes on or close to the island. Ones farther out at sea are left out.
 - "Not on the USGS list" does not mean unknown to scientists. Observatories see many small events
   that they do not publish.
 - Twelve listed quakes is a small sample. 12 of 12 is consistent with a true rate as low as 74%.

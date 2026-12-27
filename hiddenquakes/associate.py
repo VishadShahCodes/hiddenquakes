@@ -36,6 +36,9 @@ class Settings:
     max_depth_km: float = 55.0
     echo_s: float = 10.0  # how long after its S wave a quake may still cause picks
     min_picks_in_shaking: int = 14
+    sea_km: tuple[int, int, int] = (10, 160, 10)  # how far outside the map to look, and the step
+    sea_advantage: float = 1.2  # how much better a source out there must explain the arrivals
+    sea_min_votes: int = 12
 
 
 @dataclass
@@ -73,6 +76,7 @@ class Associator:
         self.near = d <= settings.max_dist_km
         p = self.tt.p(d, self.nodes[:, 2:3])
         self.node_tt = np.stack([p, p * self.tt.vp_vs]).astype(np.float32)  # [phase, node, station]
+        self.sea_tt = self._sea_grid()
 
     # ------------------------------------------------------------------- scan
 
@@ -115,7 +119,8 @@ class Associator:
                 np.maximum(votes, 0, out=votes)
                 touched = slice(max(b - 120, 0), b + 121)
             peak[touched] = votes[:, touched].max(axis=0)
-        return sorted(self._drop_echoes(events, picks), key=lambda e: e.time)
+        events = self._drop_quakes_at_sea(self._drop_echoes(events, picks), picks)
+        return sorted(events, key=lambda e: e.time)
 
     # ----------------------------------------------------------------- locate
 
@@ -199,6 +204,51 @@ class Associator:
                 shaking |= (t >= p - 1.5) & (t <= q + self.cfg.echo_s)
             if shaking.mean() <= 0.5 or len(ev.picks) >= self.cfg.min_picks_in_shaking:
                 kept.append(ev)
+        return kept
+
+    def _sea_grid(self) -> np.ndarray:
+        """Travel times from a coarse ring of points outside the map."""
+        lo, hi, step = self.cfg.sea_km
+        x0, x1, y0, y1 = self.bounds
+        g = np.meshgrid(np.arange(x0 - hi, x1 + hi, step), np.arange(y0 - hi, y1 + hi, step), (10.0, 35.0))
+        n = np.column_stack([a.ravel() for a in g])
+        out = np.hypot(np.maximum(0, np.maximum(x0 - n[:, 0], n[:, 0] - x1)),
+                       np.maximum(0, np.maximum(y0 - n[:, 1], n[:, 1] - y1)))
+        n = n[out >= lo]
+        p = self.tt.p(np.hypot(n[:, :1] - self.sx, n[:, 1:2] - self.sy), n[:, 2:3])
+        return np.stack([p, p * self.tt.vp_vs]).astype(np.float32)
+
+    def _best_source(self, table, picks: Picks, idx) -> tuple[int, np.ndarray]:
+        """The most arrivals one source in `table` can explain, and which of `idx` they are."""
+        st, ph = picks.station[idx], picks.is_s[idx].astype(int)
+        origin = picks.time[idx] - self.corr[st, ph] - table[ph, :, st].T  # [node, arrival]
+        b = (origin - origin.min()).astype(int)
+        rows, votes = np.arange(len(b)), np.zeros((len(b), b.max() + 2), np.int16)
+        for key in np.unique(st * 2 + ph):  # one vote per station and wave type
+            seen = np.zeros(votes.shape, bool)
+            for j in np.flatnonzero(st * 2 + ph == key):
+                seen[rows, b[:, j]] = seen[rows, b[:, j] + 1] = True
+            votes += seen
+        node, when = np.unravel_index(votes.argmax(), votes.shape)
+        return int(votes[node, when]), np.isin(b[node], (when - 1, when))
+
+    def _drop_quakes_at_sea(self, events: list[Event], picks: Picks) -> list[Event]:
+        """Remove "quakes" made of the waves of a strong one outside the map.
+
+        Such a quake reaches every station but fits no place on the grid, so its arrivals
+        get split into several wrong locations. A source out there explains them all at once.
+        """
+        kept = []
+        for ev in events:
+            t = picks.time[ev.picks]
+            idx = np.flatnonzero((picks.time > t.min() - 10) & (picks.time < t.max() + 20))
+            if len(idx) >= self.cfg.sea_min_votes:
+                sea, explained = self._best_source(self.sea_tt, picks, idx)
+                if sea >= self.cfg.sea_min_votes and explained[np.isin(idx, ev.picks)].mean() >= 0.5:
+                    here, _ = self._best_source(self.node_tt, picks, idx)
+                    if sea >= self.cfg.sea_advantage * here:
+                        continue
+            kept.append(ev)
         return kept
 
     # --------------------------------------------------------------- evidence

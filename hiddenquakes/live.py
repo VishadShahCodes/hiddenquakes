@@ -1,7 +1,7 @@
 """Keeps the public map up to date.
 
     python -m hiddenquakes.live                 # everything since the last run, up to a day
-    python -m hiddenquakes.live --backfill 24   # fill in the last 24 hours
+    python -m hiddenquakes.live --backfill 24   # redo the last 24 hours, removing quakes no longer found
 
 Each run writes web/data/live.json and one small recording file per quake. A quake keeps
 the time we first published it, so anyone can see whether we had it before the USGS list.
@@ -91,8 +91,16 @@ class _Published:
         self.picks = range(q["arrivals"])
 
 
-def merge(old: list[dict], new: list[dict], now: datetime) -> list[dict]:
-    """Add new quakes, skip ones already published, and drop the oldest."""
+def merge(old: list[dict], new: list[dict], now: datetime, redone: list = ()) -> list[dict]:
+    """Add new quakes, skip ones already published, and drop the oldest.
+
+    Quakes published earlier in a `redone` period stay only if they were found again.
+    """
+    found = [datetime.fromisoformat(q["time"]).timestamp() for q in new]
+    def keep(q):
+        t = datetime.fromisoformat(q["time"]).timestamp()
+        return not was_checked(t, redone) or any(abs(f - t) < 4 for f in found)
+    old = [q for q in old if keep(q)]
     seen = sorted(datetime.fromisoformat(q["time"]).timestamp() for q in old)
     out = list(old)
     for q in new:
@@ -152,7 +160,7 @@ def main() -> None:
     if many:
         end = end.replace(minute=0, second=0)  # whole hours, so a rerun can reuse downloads
     jobs = [(end - timedelta(hours=h + 1, seconds=PAD), 3600 + PAD, many) for h in range(hours)][::-1]
-    det, new, status = Detector.load(), [], {}
+    det, new, status, redone = Detector.load(), [], {}, []
     (DATA / "waves").mkdir(parents=True, exist_ok=True)
     with ProcessPoolExecutor(args.workers) as ex:
         for (start, length, _), f in [(j, ex.submit(process, j)) for j in jobs]:
@@ -163,11 +171,13 @@ def main() -> None:
                 continue
             new += quakes
             state["covered"].append([utc(start.replace(tzinfo=UTC).timestamp()), length])
+            if many:
+                redone.append(state["covered"][-1])
             for key, rec in waves.items():
                 (DATA / "waves" / f"{key}.json").write_text(json.dumps(rec, separators=(",", ":")))
             print(f"{start} {len(quakes)} quakes, {status['online']} stations online", flush=True)
 
-    quakes = merge(state["quakes"], new, now)
+    quakes = merge(state["quakes"], new, now, redone)
     missed = link_official(quakes, det, now, state["covered"])
     keep = {q["id"] for q in quakes}
     for f in (DATA / "waves").glob("hq*.json"):

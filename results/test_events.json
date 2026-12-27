@@ -60,30 +60,6 @@
 "stations": 6
 },
 {
-"time": 1795803559.53,
-"lat": 19.0811,
-"lon": -156.1708,
-"depth": 33.4,
-"mag": 1.99,
-"score": 0.9777,
-"official": null,
-"official_mag": null,
-"picks": 14,
-"stations": 12
-},
-{
-"time": 1795803567.39,
-"lat": 19.1974,
-"lon": -155.5343,
-"depth": 3.9,
-"mag": 1.53,
-"score": 0.5269,
-"official": null,
-"official_mag": null,
-"picks": 11,
-"stations": 10
-},
-{
 "time": 1795804721.33,
 "lat": 19.2336,
 "lon": -155.4966,

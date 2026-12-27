@@ -76,6 +76,21 @@ def test_echoes_after_a_strong_quake_do_not_become_a_second_quake(assoc):
     assert len(assoc.run(Picks.build(rows))) == 1
 
 
+@pytest.mark.parametrize("beyond", [30, 60])
+def test_a_quake_far_out_at_sea_is_not_placed_on_the_island(assoc, beyond):
+    rng = np.random.default_rng(11)
+    west = assoc.bounds[0] - beyond
+    rows = quake_picks(assoc, west, -40, 10, 200.0, rng, n=20)
+    assert assoc.run(Picks.build(rows)) == []
+
+
+def test_an_island_quake_survives_a_quake_at_sea_soon_after(assoc):
+    rng = np.random.default_rng(12)
+    rows = quake_picks(assoc, 5, 5, 10, 140.0, rng, n=14)
+    rows += quake_picks(assoc, assoc.bounds[0] - 60, -40, 10, 200.0, rng, n=20)
+    assert [e.time for e in assoc.run(Picks.build(rows))] == pytest.approx([140], abs=0.6)
+
+
 def test_scrambling_destroys_quakes_but_keeps_every_arrival(assoc):
     rng = np.random.default_rng(8)
     p = Picks.build(quake_picks(assoc, 0, 0, 10, 1500.0, rng))
@@ -176,3 +191,12 @@ def test_only_checked_times_can_be_missed():
     assert was_checked(at("2026-12-27T08:30:00"), covered)
     assert not was_checked(at("2026-12-27T09:22:25"), covered)  # after the last hour we processed
     assert not was_checked(at("2026-12-27T07:00:00"), covered)  # an hour that was skipped
+
+
+def test_redoing_an_hour_removes_quakes_that_are_no_longer_found():
+    now = datetime(2026, 12, 27, 12, tzinfo=UTC)
+    q = lambda clock: {"id": clock, "time": f"2026-12-27T{clock}.000+00:00"}  # noqa: E731
+    old = [q("07:30:00"), q("08:10:00"), q("08:40:00")]
+    redone = [["2026-12-27T07:58:30.000+00:00", 3690]]
+    left = [e["id"] for e in merge(old, [q("08:10:01")], now, redone)]
+    assert left == ["07:30:00", "08:10:00"]  # untouched hour, found again; the last one is gone

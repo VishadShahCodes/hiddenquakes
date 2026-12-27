@@ -52,7 +52,7 @@ def solve(speed: np.ndarray, h: float, near: int = 4, sweeps: int = 3) -> np.nda
 
 
 class TravelTimes:
-    def __init__(self, region: Region = REGION, h: float = 0.5, max_dist: float = 200, max_depth: float = 60):
+    def __init__(self, region: Region = REGION, h: float = 0.5, max_dist: float = 400, max_depth: float = 60):
         depth, vp = np.array(region.velocity).T
         z = np.arange(0, max_depth + h, h)
         nr = int(max_dist / h) + 1

@@ -7,18 +7,18 @@
  "hours": 24,
  "official_quakes": 12,
  "official_found": 12,
- "detections": 78,
- "not_on_official_list": 66,
+ "detections": 76,
+ "not_on_official_list": 64,
  "expected_false_alarms": 2.7,
- "false_alarm_rate": 0.0346,
+ "false_alarm_rate": 0.0355,
  "false_alarm_rate_95": [
-  0.0211,
-  0.0465
+  0.0221,
+  0.0474
  ],
  "median_distance_km": 2.8,
  "magnitude_error": 0.28,
  "median_magnitude_new": 1.16,
- "events_within_10s_of_another": 1,
+ "events_within_10s_of_another": 0,
  "missed_official": [],
  "stations_online": [
   25.0,
@@ -48,7 +48,7 @@
  ],
  "detections_per_hour": [
   5,
-  4,
+  2,
   11,
   2,
   4,
