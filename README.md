@@ -2,7 +2,9 @@
 
 A live map of small earthquakes under the island of Hawaii that are not on the public USGS list.
 
-![The map, with one quake selected and its ground recordings on the right](docs/map.jpg)
+**[Open the live map](https://vishadshahcodes.github.io/hiddenquakes/)**
+
+[![The map, with one quake selected and its ground recordings on the right](docs/map.jpg)](https://vishadshahcodes.github.io/hiddenquakes/)
 
 Every hour it downloads recordings from 32 ground sensors. A neural network marks when shaking
 reaches each sensor, and my detector works out which marks belong to the same quake, where it

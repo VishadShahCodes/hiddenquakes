@@ -7,7 +7,7 @@ import pytest
 
 from hiddenquakes import catalog, stations
 from hiddenquakes.associate import Associator, scramble
-from hiddenquakes.live import hours_behind, merge
+from hiddenquakes.live import hours_behind, merge, was_checked
 from hiddenquakes.magnitude import MagnitudeModel
 from hiddenquakes.picker import Picks
 from hiddenquakes.quality import QualityModel, choose_threshold, false_alarm_rate
@@ -168,3 +168,11 @@ def test_live_run_catches_up_after_skipped_runs():
     assert hours_behind([["2026-01-20T10:58:30+00:00", 3690]], end) == 1
     assert hours_behind([["2026-01-20T07:58:30+00:00", 3690]], end) == 3
     assert hours_behind([["2025-12-01T00:00:00+00:00", 3690]], end) == 24
+
+
+def test_only_checked_times_can_be_missed():
+    covered = [["2026-12-27T07:58:30.000+00:00", 3690]]  # until 09:00:00
+    at = lambda text: datetime.fromisoformat(text + "+00:00").timestamp()  # noqa: E731
+    assert was_checked(at("2026-12-27T08:30:00"), covered)
+    assert not was_checked(at("2026-12-27T09:22:25"), covered)  # after the last hour we processed
+    assert not was_checked(at("2026-12-27T07:00:00"), covered)  # an hour that was skipped

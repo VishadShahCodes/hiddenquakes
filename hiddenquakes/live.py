@@ -106,8 +106,14 @@ def merge(old: list[dict], new: list[dict], now: datetime) -> list[dict]:
     return sorted((q for q in out if q["time"] >= limit), key=lambda q: q["time"])
 
 
-def link_official(quakes: list[dict], det: Detector, now: datetime) -> list[dict]:
-    """Mark which quakes are on the USGS list; return listed quakes we do not have."""
+def was_checked(time: float, covered: list) -> bool:
+    """Whether a run has looked at this moment. The newest minutes and failed hours have not been."""
+    starts = ((datetime.fromisoformat(start).timestamp(), length) for start, length in covered)
+    return any(t0 + 5 <= time <= t0 + length - 45 for t0, length in starts)
+
+
+def link_official(quakes: list[dict], det: Detector, now: datetime, covered: list) -> list[dict]:
+    """Mark which quakes are on the USGS list; return listed quakes we looked for but do not have."""
     if not quakes:
         return []
     pub = [_Published(q, det.assoc.proj) for q in quakes]
@@ -119,7 +125,7 @@ def link_official(quakes: list[dict], det: Detector, now: datetime) -> list[dict
         m = match([p for p in pub if p.q["official"] is None], o, det.assoc)
         if m:
             m.q["official"] = {"id": o.id, "mag": o.mag}
-        else:
+        elif was_checked(o.time, covered):
             missed.append({"id": o.id, "time": utc(o.time), "lat": o.lat, "lon": o.lon,
                            "depth": o.depth, "mag": o.mag})
     return missed
@@ -162,7 +168,7 @@ def main() -> None:
             print(f"{start} {len(quakes)} quakes, {status['online']} stations online", flush=True)
 
     quakes = merge(state["quakes"], new, now)
-    missed = link_official(quakes, det, now)
+    missed = link_official(quakes, det, now, state["covered"])
     keep = {q["id"] for q in quakes}
     for f in (DATA / "waves").glob("hq*.json"):
         if f.stem not in keep:
