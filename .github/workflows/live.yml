@@ -1,0 +1,49 @@
+# Finds new quakes every hour and publishes the map to GitHub Pages.
+# Turn it on once in the repository: Settings > Pages > Source: GitHub Actions.
+name: live map
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      backfill:
+        description: Hours to fill in (leave empty to continue from the last run)
+        required: false
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: live
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: pyproject.toml }
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -e .
+      # The published quakes and the neural network carry over from run to run.
+      - uses: actions/cache@v4
+        with:
+          path: web/data
+          key: quakes-${{ github.run_id }}
+          restore-keys: quakes-
+      - uses: actions/cache@v4
+        with:
+          path: ~/.seisbench
+          key: phasenet-volpick
+      - name: Find new quakes
+        env:
+          HOURS: ${{ inputs.backfill }}
+        run: python -m hiddenquakes.live --workers 2 ${HOURS:+--backfill "$HOURS"}
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: web }
+      - id: deploy
+        uses: actions/deploy-pages@v4

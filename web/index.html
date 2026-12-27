@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HiddenQuakes: small earthquakes under Hawaii</title>
+<meta name="description" content="A live map of small earthquakes under the island of Hawaii that are not on the public USGS list.">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>HiddenQuakes</h1>
+    <p id="summary" aria-live="polite">Loading the latest quakes…</p>
+  </div>
+  <div class="filters" role="group" aria-label="Time range">
+    <button data-hours="24">24 hours</button>
+    <button data-hours="72">3 days</button>
+    <button data-hours="336">14 days</button>
+  </div>
+</header>
+
+<main>
+  <section class="mapwrap" aria-label="Map of quakes">
+    <div id="map"></div>
+    <div class="key">
+      <span><i class="dot hidden"></i>Not on the USGS list</span>
+      <span><i class="dot listed"></i>Also on the USGS list</span>
+      <span><i class="dot missed"></i>Listed, but we missed it</span>
+      <span><i class="tri"></i>Sensor</span>
+    </div>
+  </section>
+
+  <aside>
+    <section id="detail" aria-live="polite">
+      <p class="hint">Pick a quake to see the ground move at the sensors that felt it.</p>
+    </section>
+    <section class="list">
+      <h2>Quakes</h2>
+      <ol id="quakes"></ol>
+    </section>
+  </aside>
+</main>
+
+<section class="timeline" aria-label="Quakes over time">
+  <svg id="strip" preserveAspectRatio="none" role="img"></svg>
+</section>
+
+<section class="proof">
+  <div>
+    <h2>How we know they are real</h2>
+    <p>A neural network marks when shaking reaches each sensor. A quake counts only when several
+      sensors agree on one place, depth and moment. We then test the whole system on hours it has
+      never seen.</p>
+  </div>
+  <dl id="proof"></dl>
+</section>
+
+<footer>
+  <p>Not a warning system. Results are automatic, unreviewed, and arrive about an hour late. For safety
+    information use the <a href="https://www.usgs.gov/observatories/hvo">USGS Hawaiian Volcano Observatory</a>.</p>
+  <p>Ground recordings: USGS HVO and partner networks through EarthScope. Official list: USGS. Arrival
+    picking: PhaseNet, through SeisBench.</p>
+</footer>
+<script src="vendor/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

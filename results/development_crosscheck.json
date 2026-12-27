@@ -1,0 +1,25 @@
+{
+ "unused_stations": 38,
+ "on_official_list": {
+  "quakes_checked": 6,
+  "station_checks": 92,
+  "heard": 0.837,
+  "heard_95": [
+   0.763,
+   0.911
+  ],
+  "heard_before_quake_control": 0.087,
+  "confirmed_by_2_or_more": 6
+ },
+ "not_on_list": {
+  "quakes_checked": 54,
+  "station_checks": 822,
+  "heard": 0.3,
+  "heard_95": [
+   0.246,
+   0.362
+  ],
+  "heard_before_quake_control": 0.004,
+  "confirmed_by_2_or_more": 46
+ }
+}
